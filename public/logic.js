@@ -1,5 +1,6 @@
 // Server ham, brauzer ham ishlatadigan umumiy qoidalar.
-export const KINDS = ['topic', 'video', 'question', 'test', 'problem'];
+export const KINDS = ['topic', 'video', 'question', 'test', 'problem', 'lesson'];
+export const NO_TOPIC = ['topic', 'lesson']; // mavzuga bog'lanmaydigan bo'limlar
 export const HELPER_KINDS = ['question', 'test']; // yordamchi kirita oladigan bo'limlar
 const MEDIA = ['url', 'image', 'answer_image', 'answer_audio', 'explanation_image', 'explanation_audio', 'solution_image'];
 export const mediaOf = (i) => [...MEDIA.map((m) => i[m]), ...(i.option_images || [])].filter(Boolean);
@@ -57,6 +58,31 @@ function audioUrl(v) {
   throw new Error("Audioni fayl sifatida yuklang.");
 }
 
+// Faqat Zoom'ga qo'shilish havolasi. Boshlash havolasi (/s/, zak=) o'quvchiga darsni boshqarish huquqini berib qo'yadi.
+function zoomUrl(v) {
+  let u;
+  try { u = new URL(str(v, 1000)); } catch { /* pastda xato beriladi */ }
+  if (u?.protocol !== 'https:' || u.username || !/^([\w-]+\.)*zoom\.(us|com)$/.test(u.hostname) || u.pathname === '/') throw new Error("Zoom havolasini to'liq qo'ying, masalan https://us05web.zoom.us/j/123456789");
+  if (/^\/s\//.test(u.pathname) || u.searchParams.has('zak')) throw new Error("Bu darsni boshlash havolasi, uni o'quvchilarga berib bo'lmaydi. Zoom'dan taklif (Invite) havolasini oling.");
+  return u.href;
+}
+// Dars vaqti Toshkent vaqti bilan "2026-12-30T18:00" ko'rinishida saqlanadi.
+const lessonTime = (start) => Date.parse(start + ':00+05:00');
+function startTime(v) {
+  const s = str(v, 16);
+  const t = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(s) ? lessonTime(s) : NaN;
+  if (Number.isNaN(t) || new Date(t + 5 * 3600e3).toISOString().slice(0, 16) !== s) throw new Error('Dars kuni va soatini tanlang.');
+  return s;
+}
+// 'kutilmoqda' | 'hozir' | 'tugagan'
+export function lessonState(l, now = Date.now()) {
+  const from = lessonTime(l.start);
+  return now < from ? 'kutilmoqda' : now < from + l.minutes * 60e3 ? 'hozir' : 'tugagan';
+}
+// Saytga kirgan o'quvchiga beriladigan havolalar: { [darsId]: { link, code } }
+export const lessonLinks = (items) => Object.fromEntries(items
+  .filter((i) => i.kind === 'lesson' && i.published && lessonState(i) !== 'tugagan').map((i) => [i.id, { link: i.link, code: i.code }]));
+
 const need = (value, name) => {
   if (!value) throw new Error(`"${name}" maydonini to'ldiring.`);
   return value;
@@ -96,16 +122,23 @@ export function clean(kind, d = {}) {
     case 'problem':
       return { ...base, title: need(str(d.title, 200), 'Masala nomi'), text: need(str(d.text, 10000), 'Masala sharti'),
         url: videoUrl(d.url), solution: str(d.solution, 20000), image: imageUrl(d.image), solution_image: imageUrl(d.solution_image) };
+    case 'lesson':
+      return { ...base, title: need(str(d.title, 200), 'Dars nomi'), start: startTime(d.start), minutes: Math.min(Math.max(Math.round(Number(d.minutes)) || 60, 5), 600),
+        link: zoomUrl(d.link), code: str(d.code, 50), note: str(d.note, 2000) };
   }
   throw new Error("Noma'lum bo'lim.");
 }
 
-// O'quvchiga ko'rinadigan qism: yashirin materiallar va test kalitlari chiqarib tashlanadi.
+// O'quvchiga ko'rinadigan qism: yashirin materiallar, test kalitlari va Zoom havolalari chiqarib tashlanadi.
 export function publicView(items) {
   const topics = new Set(items.filter((i) => i.kind === 'topic' && i.published).map((i) => i.id));
   return items
-    .filter((i) => i.published && (i.kind === 'topic' || topics.has(i.topic_id)))
+    .filter((i) => i.published && (NO_TOPIC.includes(i.kind) || topics.has(i.topic_id)))
     .map((i) => {
+      if (i.kind === 'lesson') {
+        const { link, code, ...rest } = i;
+        return rest;
+      }
       if (i.kind !== 'test') return i;
       const { correct, explanation, explanation_image, explanation_audio, ...rest } = i;
       return rest;

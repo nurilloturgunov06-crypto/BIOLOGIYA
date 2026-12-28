@@ -96,3 +96,5 @@ audio{width:100%;max-width:460px;display:block}.pic{flex-wrap:wrap}.pic audio{fl
 .hero h1 span{white-space:nowrap}
 input::file-selector-button{font:600 14px Onest,sans-serif;color:#fff;background:var(--blue);border:0;border-radius:6px;padding:6px 12px;margin-right:12px;cursor:pointer}
 @media(max-width:760px){.hero>div{padding-top:28px}}
+.next{margin-bottom:36px;background:var(--blue)}.next:hover{background:#2f5df0}.next .counts{color:#fff}
+.lesson{background:var(--panel);border-radius:12px;padding:22px 24px;margin-bottom:16px}.lesson h2{margin-bottom:6px}.lesson p{margin-bottom:12px}.lesson .time{color:var(--link);margin-bottom:6px}.lesson .time b{color:var(--ok);margin-left:8px}

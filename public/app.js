@@ -1,5 +1,5 @@
 import { api, upload, demo } from './api.js';
-import { HELPER_KINDS, clean, youtubeId, parseTests } from './logic.js';
+import { HELPER_KINDS, NO_TOPIC, clean, lessonState, youtubeId, parseTests } from './logic.js';
 import { writeXlsx, readXlsx } from './excel.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -10,7 +10,7 @@ const letter = (i) => 'ABCDEF'[i];
 
 const LABEL = {
   topic: ['Mavzular', 'mavzu'], video: ['Video darslar', 'video dars'], question: ['Savollar', 'savol'],
-  test: ['Testlar', 'test'], problem: ['Masalalar', 'masala'],
+  test: ['Testlar', 'test'], problem: ['Masalalar', 'masala'], lesson: ['Onlayn darslar', 'onlayn dars'],
 };
 let items = [];
 let me = null; // null | { role: 'admin' } | { role: 'helper' | 'student', id, name, group, phone }
@@ -96,7 +96,7 @@ function home() {
   main.innerHTML = `<div class="hero"><div><div><h1>Biologiyani <span>mavzuma-mavzu</span> o'rganing</h1>
     <p>Mavzuni o'qing, video darsni ko'ring, test ishlang va masalalarning video yechimlari bilan solishtiring.</p>
     <label class="search"><input id="search" type="search" placeholder="Mavzu yoki savol qidirish" aria-label="Qidirish"></label></div>${CELL}</div></div>
-    <div class="wrap" id="topics">${topicList()}</div>`;
+    <div class="wrap">${nextLesson()}<div id="topics">${topicList()}</div></div>`;
   $('#search').oninput = (e) => ($('#topics').innerHTML = topicList(e.target.value));
 }
 
@@ -130,6 +130,38 @@ function kindPage(kind) {
   main.innerHTML = `<div class="wrap"><h1 style="margin-bottom:28px">${LABEL[kind][0]}</h1>${withItems.map((t) => `<section style="margin-bottom:44px"><h2 style="margin-bottom:16px"><a href="#mavzu-${t.id}">${esc(t.title)}</a></h2>${group(kind, of(kind, t.id))}</section>`).join('') || empty(LABEL[kind][0])}</div>`;
 }
 const notFound = () => (main.innerHTML = `<div class="wrap"><h1>Sahifa topilmadi</h1><p><a href="#bosh">Bosh sahifaga qaytish</a></p></div>`);
+
+/* ---------- Onlayn darslar (Zoom) ---------- */
+const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+const DAYS = ['yakshanba', 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba'];
+function when(l) {
+  const [y, m, d] = l.start.slice(0, 10).split('-').map(Number);
+  return `${d}-${MONTHS[m - 1]}${y === new Date().getFullYear() ? '' : ' ' + y}, ${DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}, soat ${l.start.slice(11)}`;
+}
+const lessons = () => of('lesson').sort((a, b) => a.start.localeCompare(b.start));
+const upcoming = () => lessons().filter((l) => l.published && lessonState(l) !== 'tugagan');
+function nextLesson() {
+  const l = upcoming()[0];
+  return l ? `<a class="topic next" href="#onlayn"><div><span class="small">${lessonState(l) === 'hozir' ? 'Onlayn dars hozir davom etmoqda' : 'Keyingi onlayn dars'}</span><h3>${esc(l.title)}</h3></div><span class="counts">${when(l)}</span></a>` : '';
+}
+async function onlinePage(want) {
+  if (want === 'kirish' && !me) return authPage('royxat', "Darsga qo'shilish uchun");
+  const my = ++token;
+  const links = me ? await api('GET', 'lessons') : {};
+  if (my !== token) return;
+  const soon = upcoming(), past = lessons().filter((l) => l.published && lessonState(l) === 'tugagan').reverse();
+  const join = (l) => {
+    if (!me) return `<a class="btn" href="#onlayn-kirish">Darsga qo'shilish</a>`;
+    if (!links[l.id]) return '';
+    const { link, code } = links[l.id];
+    return `<a class="btn" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Zoom'da qo'shilish</a>${code ? `<span>Zoom paroli: <b>${esc(code)}</b></span>` : ''}`;
+  };
+  main.innerHTML = `<div class="wrap"><h1>Onlayn darslar</h1><p style="margin:14px 0 28px">Darslar Zoom'da o'tadi. Soatlar Toshkent vaqti bilan.${me ? '' : " Qo'shilish uchun saytda ro'yxatdan o'tish kerak."}</p>
+    ${soon.map((l) => `<article class="lesson"><p class="time">${when(l)}${lessonState(l) === 'hozir' ? ' <b>Hozir davom etmoqda</b>' : ''}</p><h2>${esc(l.title)}</h2>
+      <p class="muted">${l.minutes} daqiqa</p>${l.note ? `<div class="text">${rich(l.note)}</div>` : ''}<div class="row">${join(l)}</div></article>`).join('') || '<p class="muted">Hozircha rejalashtirilgan onlayn dars yo\'q.</p>'}
+    ${past.length ? `<details><summary>O'tgan darslar (${past.length})</summary><div>${past.map((l) => `<p><b>${esc(l.title)}</b><br><span class="muted small">${when(l)}</span></p>`).join('')}</div></details>` : ''}</div>`;
+  if (demo) main.querySelectorAll('.lesson a[target]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); toast("Haqiqiy saytda shu yerda Zoom ochiladi."); }));
+}
 
 /* ---------- Testlar ---------- */
 function testsPage() {
@@ -319,13 +351,14 @@ async function usersPage(query = '') {
 let filter = '';
 function adminList(kind) {
   const isTopic = kind === 'topic';
-  const list = isTopic ? topics() : mine(kind).filter((i) => !filter || i.topic_id === Number(filter));
-  const canAdd = isTopic || topics().length;
+  const free = NO_TOPIC.includes(kind);
+  const list = isTopic ? topics() : free ? lessons().reverse() : mine(kind).filter((i) => !filter || i.topic_id === Number(filter));
+  const canAdd = free || topics().length;
   main.innerHTML = `<div class="wrap">${adminTabs(kind)}<div class="row between">
-    ${isTopic ? '<span></span>' : `<select id="filter" aria-label="Mavzu bo'yicha saralash" style="max-width:340px"><option value="">Barcha mavzular</option>${topicOptions(filter)}</select>`}
+    ${free ? '<span></span>' : `<select id="filter" aria-label="Mavzu bo'yicha saralash" style="max-width:340px"><option value="">Barcha mavzular</option>${topicOptions(filter)}</select>`}
     ${canAdd ? `<div class="row">${HELPER_KINDS.includes(kind) ? '<button class="btn alt" id="export">Excelga export</button><a class="btn alt" href="#admin-import">Import</a>' : ''}<a class="btn" href="#admin-${kind}-yangi">Yangi ${LABEL[kind][1]}</a></div>` : ''}</div>
     ${canAdd ? '' : isAdmin() ? '<p>Avval <a href="#admin-topic-yangi">mavzu qo\'shing</a>, keyin unga material kiritasiz.</p>' : "<p>Admin hali mavzu qo'shmagan.</p>"}
-    <ul class="list">${list.map((i) => `<li class="admin-item"><div><b>${esc((i.title || i.text || 'Rasmli savol').slice(0, 140))}</b><br><span class="muted small">${[isTopic ? i.section : topicById(i.topic_id)?.title, i.published ? '' : 'Yashirilgan', ['video', 'problem'].includes(kind) && !i.url ? "Video qo'shilmagan" : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
+    <ul class="list">${list.map((i) => `<li class="admin-item"><div><b>${esc((i.title || i.text || 'Rasmli savol').slice(0, 140))}</b><br><span class="muted small">${[isTopic ? i.section : free ? when(i) + (lessonState(i) === 'tugagan' ? ', tugagan' : '') : topicById(i.topic_id)?.title, i.published ? '' : 'Yashirilgan', ['video', 'problem'].includes(kind) && !i.url ? "Video qo'shilmagan" : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
       <a class="btn alt small" href="#admin-${kind}-${i.id}">Tahrirlash</a><button class="btn alt small" data-del="${i.id}">O'chirish</button></li>`).join('')}</ul>${list.length ? '' : empty(LABEL[kind][0])}</div>`;
   if ($('#export')) $('#export').onclick = exportQuestions;
   if ($('#filter')) $('#filter').onchange = (e) => { filter = e.target.value; adminList(kind); };
@@ -363,6 +396,10 @@ const FORMS = {
     + field('explanation', "Izoh (o'quvchi javobni belgilagach chiqadi)", v.explanation, { area: 1 }) + pic('explanation_image', 'Izohga rasm', v.explanation_image) + sound('explanation_audio', 'Izohga audio', v.explanation_audio),
   problem: (v) => field('title', 'Masala nomi', v.title, { req: 1 }) + field('text', 'Masala sharti', v.text, { area: 1, req: 1 }) + pic('image', 'Rasm', v.image)
     + videoFields('Video yechim havolasi', v) + field('solution', 'Yozma yechim', v.solution, { area: 1, hint: FORMAT }) + pic('solution_image', 'Yechimga rasm', v.solution_image),
+  lesson: (v) => field('title', 'Dars nomi', v.title, { req: 1 }) + field('start', 'Kuni va soati', v.start, { type: 'datetime-local', req: 1, hint: 'Toshkent vaqti bilan' })
+    + field('minutes', 'Davomiyligi, daqiqa', v.minutes ?? 60, { type: 'number' })
+    + field('link', 'Zoom havolasi', v.link, { type: 'url', req: 1, hint: "Zoom'da dars yarating, taklif (Invite) havolasini nusxalab shu yerga qo'ying. Uni faqat saytga kirgan o'quvchilar ko'radi." })
+    + field('code', 'Zoom paroli (ixtiyoriy)', v.code) + field('note', 'Izoh (ixtiyoriy)', v.note, { area: 1 }),
 };
 
 function adminForm(kind, id, preset) {
@@ -370,7 +407,7 @@ function adminForm(kind, id, preset) {
   const v = isNew ? { published: true, topic_id: preset || filter } : mine(kind).find((i) => i.id === Number(id));
   if (!v) return notFound();
   main.innerHTML = `<div class="wrap narrow"><p><a href="#admin-${kind}">${LABEL[kind][0]} ro'yxatiga qaytish</a></p><h1 style="margin-bottom:24px">${isNew ? `Yangi ${LABEL[kind][1]}` : 'Tahrirlash'}</h1>
-    <form class="form">${kind === 'topic' ? '' : `<label class="f">Mavzu<select id="f-topic" name="topic_id" required><option value="">Mavzuni tanlang</option>${topicOptions(v.topic_id)}</select></label>`}${FORMS[kind](v)}
+    <form class="form">${NO_TOPIC.includes(kind) ? '' : `<label class="f">Mavzu<select id="f-topic" name="topic_id" required><option value="">Mavzuni tanlang</option>${topicOptions(v.topic_id)}</select></label>`}${FORMS[kind](v)}
     <label class="check"><input type="checkbox" id="f-published" name="published" ${v.published ? 'checked' : ''}> O'quvchilarga ko'rinsin</label>
     <p class="err" role="alert"></p><div class="row"><button class="btn" value="list">Saqlash</button>${isNew && kind !== 'topic' ? '<button class="btn alt" value="more">Saqlash va yana qo\'shish</button>' : ''}</div></form></div>`;
   const form = $('form', main);
@@ -515,10 +552,10 @@ function admin(a, b) {
 }
 
 /* ---------- Yo'naltirish ---------- */
-const NAV = [['bosh', 'Mavzular'], ['videolar', 'Video darslar'], ['savollar', 'Savollar'], ['testlar', 'Testlar'], ['masalalar', 'Masalalar'], ['reyting', 'Reyting']];
+const NAV = [['bosh', 'Mavzular'], ['videolar', 'Video darslar'], ['savollar', 'Savollar'], ['testlar', 'Testlar'], ['masalalar', 'Masalalar'], ['onlayn', 'Onlayn darslar'], ['reyting', 'Reyting']];
 const ROUTES = {
   bosh: home, mavzu: topicPage, videolar: () => kindPage('video'), savollar: () => kindPage('question'), masalalar: () => kindPage('problem'),
-  testlar: testsPage, test: quiz, reyting: ratingPage, admin, kirish: () => authPage('kirish'), royxat: () => authPage('royxat'), hisob: accountPage,
+  onlayn: onlinePage, testlar: testsPage, test: quiz, reyting: ratingPage, admin, kirish: () => authPage('kirish'), royxat: () => authPage('royxat'), hisob: accountPage,
 };
 async function route() {
   token++;

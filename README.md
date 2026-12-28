@@ -15,6 +15,10 @@ Sozlama qo'shilgach yoki o'zgargach, **Redeploy** qilish kerak.
 
 Admin parolini unutsangiz, `ADMIN_PASSWORD` ga yangi qiymat yozib Redeploy qiling.
 
+## Onlayn darslar
+
+Admin panel → Onlayn darslar bo'limida dars vaqti va Zoom taklif havolasi kiritiladi. Havolani faqat saytga kirgan foydalanuvchilar oladi (`GET /api/lessons`), ochiq `/api/content` javobida u yo'q.
+
 ## Saytni yangilash
 
 Yangi fayllar papkasini Vercel'dagi shu loyiha ustiga tashlang. Bazadagi ma'lumotlar o'zgarmaydi.
