@@ -86,3 +86,8 @@ legend{font-weight:600;font-size:18px;padding:0;margin-bottom:10px}
 .note{background:var(--leaf2);border-radius:8px;padding:14px 16px;margin-top:4px}.note p{margin:6px 0 0}
 .pic{display:flex;gap:14px;align-items:center}.pic img{max-width:180px;max-height:130px}
 audio{width:100%;max-width:460px;display:block}.pic{flex-wrap:wrap}.pic audio{flex:1 1 260px}
+.opt span img{display:block;margin-top:8px;max-height:240px;width:auto}
+.optpic{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:-8px 0 6px 54px}
+.optpic .pic{flex-basis:100%}
+.optpic label{position:relative}.optpic input[type=file]{position:absolute;inset:0;opacity:0;padding:0;cursor:pointer}
+.optpic label:focus-within{outline:3px solid var(--stain);outline-offset:2px}

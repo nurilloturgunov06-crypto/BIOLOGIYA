@@ -58,6 +58,7 @@ function player(url, title) {
   return `<div class="player novideo">Video hali qo'shilmagan</div>`;
 }
 const image = (url, alt = 'Savolga oid rasm') => (url ? `<p><img src="${esc(url)}" alt="${alt}" loading="lazy"></p>` : '');
+const optionImage = (q, i) => (q.option_images?.[i] ? `<img src="${esc(q.option_images[i])}" alt="${letter(i)} javob rasmi">` : '');
 const audio = (url, label) => (url ? `<p><audio src="${esc(url)}" controls preload="none" aria-label="${label}"></audio></p>` : '');
 // Admin va yordamchi materialni o'quvchi sahifasining o'zidan tahrirlashga o'tadi.
 const editLink = (i) => (isAdmin() || (isStaff() && HELPER_KINDS.includes(i.kind) && i.author === me.id)
@@ -100,7 +101,7 @@ function home() {
 
 const show = {
   video: (v) => `<article>${player(v.url, v.title)}<h3>${esc(v.title)}</h3><p class="muted pre">${esc(v.note)}</p></article>`,
-  question: (q) => `<details><summary>${esc(q.text)}</summary><div>${image(q.image)}<div class="text">${rich(q.answer)}</div>${image(q.answer_image, 'Javobga oid rasm')}${audio(q.answer_audio, 'Javobning audio izohi')}${editLink(q)}</div></details>`,
+  question: (q) => `<details><summary>${esc(q.text) || 'Rasmli savol'}</summary><div>${image(q.image)}<div class="text">${rich(q.answer)}</div>${image(q.answer_image, 'Javobga oid rasm')}${audio(q.answer_audio, 'Javobning audio izohi')}${editLink(q)}</div></details>`,
   problem: (p) => `<article class="problem"><h3>${esc(p.title)}</h3><div class="text">${rich(p.text)}</div>${image(p.image)}${editLink(p)}
     <details><summary>Yechimni ko'rish</summary><div>${p.url ? `<div style="max-width:640px;margin-bottom:16px">${player(p.url, p.title + ' yechimi')}</div>` : ''}
     <div class="text">${rich(p.solution)}</div>${image(p.solution_image, 'Yechimga oid rasm')}${p.url || p.solution || p.solution_image ? '' : empty('Yechim')}</div></details></article>`,
@@ -149,7 +150,7 @@ function quiz(id) {
   main.innerHTML = `<div class="wrap narrow"><h1>${mixed ? 'Aralash test' : esc(t.title)}</h1>
     <p class="muted" style="margin:12px 0 28px">${tests.length} ta savol. Javobni belgilashingiz bilan u qabul qilinadi va izohi chiqadi. Reytingga har bir savolga bergan birinchi javobingiz yoziladi.</p>
     ${tests.map((q, n) => `<fieldset data-id="${q.id}"><legend class="pre">${n + 1}. ${esc(q.text)}</legend>${image(q.image)}${editLink(q)}
-      ${q.options.map((o, i) => `<label class="opt"><input type="radio" id="a-${q.id}-${i}" name="q${q.id}" value="${i}"><span>${letter(i)}) ${esc(o)}</span></label>`).join('')}<div aria-live="polite"></div></fieldset>`).join('')}
+      ${q.options.map((o, i) => `<label class="opt"><input type="radio" id="a-${q.id}-${i}" name="q${q.id}" value="${i}"><span>${letter(i)}) ${esc(o)}${optionImage(q, i)}</span></label>`).join('')}<div aria-live="polite"></div></fieldset>`).join('')}
     <div id="score" tabindex="-1"><p class="muted" id="left">Javob berildi: 0 / ${tests.length}</p></div></div>`;
   let done = 0, ok = 0;
   main.querySelectorAll('fieldset').forEach((fs) => (fs.onchange = async (e) => {
@@ -323,7 +324,7 @@ function adminList(kind) {
     ${isTopic ? '<span></span>' : `<select id="filter" aria-label="Mavzu bo'yicha saralash" style="max-width:340px"><option value="">Barcha mavzular</option>${topicOptions(filter)}</select>`}
     ${canAdd ? `<div class="row">${HELPER_KINDS.includes(kind) ? '<button class="btn alt" id="export">Excelga export</button><a class="btn alt" href="#admin-import">Import</a>' : ''}<a class="btn" href="#admin-${kind}-yangi">Yangi ${LABEL[kind][1]}</a></div>` : ''}</div>
     ${canAdd ? '' : isAdmin() ? '<p>Avval <a href="#admin-topic-yangi">mavzu qo\'shing</a>, keyin unga material kiritasiz.</p>' : "<p>Admin hali mavzu qo'shmagan.</p>"}
-    <ul class="list">${list.map((i) => `<li class="admin-item"><div><b>${esc((i.title || i.text).slice(0, 140))}</b><br><span class="muted small">${[isTopic ? i.section : topicById(i.topic_id)?.title, i.published ? '' : 'Yashirilgan', ['video', 'problem'].includes(kind) && !i.url ? "Video qo'shilmagan" : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
+    <ul class="list">${list.map((i) => `<li class="admin-item"><div><b>${esc((i.title || i.text || 'Rasmli savol').slice(0, 140))}</b><br><span class="muted small">${[isTopic ? i.section : topicById(i.topic_id)?.title, i.published ? '' : 'Yashirilgan', ['video', 'problem'].includes(kind) && !i.url ? "Video qo'shilmagan" : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
       <a class="btn alt small" href="#admin-${kind}-${i.id}">Tahrirlash</a><button class="btn alt small" data-del="${i.id}">O'chirish</button></li>`).join('')}</ul>${list.length ? '' : empty(LABEL[kind][0])}</div>`;
   if ($('#export')) $('#export').onclick = exportQuestions;
   if ($('#filter')) $('#filter').onchange = (e) => { filter = e.target.value; adminList(kind); };
@@ -341,6 +342,9 @@ const fileField = (name, label, v, accept) => `<div class="f"><label class="f">$
   <span class="hint" data-state="${name}"></span></div>`;
 const pic = (name, label, v) => fileField(name, `${label} (JPG, PNG, WebP, ixtiyoriy)`, v, 'image/jpeg,image/png,image/webp')
   + `<div class="pic" data-pic="${name}" ${v ? '' : 'hidden'}><img src="${esc(v)}" alt="Yuklangan rasm"><button type="button" class="btn alt small" data-clear="${name}">Rasmni olib tashlash</button><input type="hidden" name="${name}" value="${esc(v)}"></div>`;
+const optionPic = (i, v) => `<div class="optpic"><label class="btn alt small">${letter(i)} javobga rasm (ixtiyoriy)<input type="file" id="f-oi${i}" data-into="option_image_${i}" accept="image/jpeg,image/png,image/webp"></label>
+  <span class="hint" data-state="option_image_${i}"></span>
+  <div class="pic" data-pic="option_image_${i}" ${v ? '' : 'hidden'}><img src="${esc(v)}" alt="${letter(i)} javob rasmi"><button type="button" class="btn alt small" data-clear="option_image_${i}">Rasmni olib tashlash</button><input type="hidden" name="option_image_${i}" value="${esc(v)}"></div></div>`;
 const sound = (name, label, v) => fileField(name, `${label} (MP3, M4A, OGG, 10 MB gacha, ixtiyoriy)`, v, '.mp3,.m4a,.ogg,.oga,.opus,audio/mpeg,audio/mp4,audio/ogg')
   + `<div class="pic" data-pic="${name}" ${v ? '' : 'hidden'}><audio ${v ? `src="${esc(v)}"` : ''} controls preload="none" aria-label="Yuklangan audio"></audio><button type="button" class="btn alt small" data-clear="${name}">Audioni olib tashlash</button><input type="hidden" name="${name}" value="${esc(v)}"></div>`;
 const FORMAT = "Kichik sarlavha: ## Sarlavha. Ro'yxat: - band. Qalin yozuv: **so'z**.";
@@ -352,9 +356,9 @@ const FORMS = {
     + field('order', 'Tartib raqami', v.order ?? of('topic').length + 1, { type: 'number' }) + field('summary', 'Qisqa tavsif', v.summary, { area: 1 })
     + field('body', 'Mavzu matni', v.body, { area: 1, big: 1, hint: FORMAT }) + pic('image', 'Rasm', v.image),
   video: (v) => field('title', 'Dars nomi', v.title, { req: 1 }) + videoFields('Video havolasi', v) + field('note', 'Izoh', v.note, { area: 1 }),
-  question: (v) => field('text', 'Savol', v.text, { area: 1, req: 1 }) + field('answer', 'Javob', v.answer, { area: 1, req: 1, hint: FORMAT }) + pic('image', 'Savolga rasm', v.image) + pic('answer_image', 'Javobga rasm', v.answer_image) + sound('answer_audio', 'Javobga audio', v.answer_audio),
-  test: (v) => field('text', 'Savol', v.text, { area: 1, req: 1 }) + pic('image', 'Savolga rasm', v.image) + `<div class="form"><b>Javob variantlari</b><span class="hint">To'g'ri javobni belgilang. Ortiqcha qatorlarni bo'sh qoldiring.</span>
-    ${[0, 1, 2, 3, 4, 5].map((i) => `<div class="optrow"><input type="radio" id="f-c${i}" name="correct" value="${i}" ${v.correct === i ? 'checked' : ''} aria-label="${letter(i)} to'g'ri javob"><span>${letter(i)}</span><input id="f-o${i}" name="option" value="${esc(v.options?.[i])}" aria-label="${letter(i)} variant"></div>`).join('')}</div>`
+  question: (v) => field('text', 'Savol', v.text, { area: 1, hint: "Rasm majburiy emas. Savol to'liq rasmda bo'lsa, matnni bo'sh qoldirsangiz bo'ladi." }) + pic('image', 'Savolga rasm', v.image) + field('answer', 'Javob', v.answer, { area: 1, hint: FORMAT }) + pic('answer_image', 'Javobga rasm', v.answer_image) + sound('answer_audio', 'Javobga audio', v.answer_audio),
+  test: (v) => field('text', 'Savol', v.text, { area: 1, hint: "Rasm majburiy emas. Savol to'liq rasmda bo'lsa, matnni bo'sh qoldirsangiz bo'ladi." }) + pic('image', 'Savolga rasm', v.image) + `<div class="form"><b>Javob variantlari</b><span class="hint">To'g'ri javobni belgilang. Javob matn, rasm yoki ikkalasi bo'lishi mumkin. Ortiqcha qatorlarni bo'sh qoldiring.</span>
+    ${[0, 1, 2, 3, 4, 5].map((i) => `<div class="optrow"><input type="radio" id="f-c${i}" name="correct" value="${i}" ${v.correct === i ? 'checked' : ''} aria-label="${letter(i)} to'g'ri javob"><span>${letter(i)}</span><input id="f-o${i}" name="option" value="${esc(v.options?.[i])}" aria-label="${letter(i)} variant"></div>${optionPic(i, v.option_images?.[i])}`).join('')}</div>`
     + field('explanation', "Izoh (o'quvchi javobni belgilagach chiqadi)", v.explanation, { area: 1 }) + pic('explanation_image', 'Izohga rasm', v.explanation_image) + sound('explanation_audio', 'Izohga audio', v.explanation_audio),
   problem: (v) => field('title', 'Masala nomi', v.title, { req: 1 }) + field('text', 'Masala sharti', v.text, { area: 1, req: 1 }) + pic('image', 'Rasm', v.image)
     + videoFields('Video yechim havolasi', v) + field('solution', 'Yozma yechim', v.solution, { area: 1, hint: FORMAT }) + pic('solution_image', 'Yechimga rasm', v.solution_image),
@@ -398,7 +402,7 @@ function adminForm(kind, id, preset) {
   onSubmit(form, async (f) => {
     if (uploading) throw new Error('Fayl yuklanib bo\'lishini kuting.');
     const body = { ...Object.fromEntries(f), kind, published: f.has('published') };
-    if (kind === 'test') { body.options = f.getAll('option'); body.correct = f.has('correct') ? Number(f.get('correct')) : null; }
+    if (kind === 'test') { body.options = f.getAll('option'); body.option_images = body.options.map((_, i) => f.get(`option_image_${i}`)); body.correct = f.has('correct') ? Number(f.get('correct')) : null; }
     await api(isNew ? 'POST' : 'PUT', isNew ? 'items' : 'items/' + v.id, body);
     await reload();
     toast('Saqlandi.');
@@ -446,9 +450,9 @@ function sheetItems(sheets) {
         const data = kind === 'test'
           ? { text: cell('Savol'), options: ['A', 'B', 'C', 'D', 'E', 'F'].map(cell), correct: /^[A-F]$/.test(key) ? key.charCodeAt(0) - 65 : null, explanation: cell('Izoh') }
           : { text: cell('Savol'), answer: cell('Javob') };
-        clean(kind, data);
         const id = keyOf(kind, topic_id, data.text);
-        if (seen.has(id)) return out.skipped++;
+        if (data.text && seen.has(id)) return out.skipped++;
+        clean(kind, data);
         seen.add(id);
         out.items.push({ ...data, kind, topic_id });
       } catch (e) { out.errors.push(`"${name}", ${n + 2}-qator: ${e.message}`); }

@@ -1,7 +1,12 @@
 // Server ham, brauzer ham ishlatadigan umumiy qoidalar.
 export const KINDS = ['topic', 'video', 'question', 'test', 'problem'];
 export const HELPER_KINDS = ['question', 'test']; // yordamchi kirita oladigan bo'limlar
-export const MEDIA = ['url', 'image', 'answer_image', 'answer_audio', 'explanation_image', 'explanation_audio', 'solution_image'];
+const MEDIA = ['url', 'image', 'answer_image', 'answer_audio', 'explanation_image', 'explanation_audio', 'solution_image'];
+export const mediaOf = (i) => [...MEDIA.map((m) => i[m]), ...(i.option_images || [])].filter(Boolean);
+
+// Reyting uchun saqlanadigan javob: variant matni, matnsiz rasmli variantda esa uning o'rni.
+export const choiceKey = (t, i) => (Number.isInteger(i) && i >= 0 && i < t.options.length ? t.options[i] || `#${i}` : null);
+export const isRight = (t, choice) => choice === choiceKey(t, t.correct) || choice === `#${t.correct}`;
 
 // "90 123 45 67", "+998901234567" -> "+998901234567"
 export function phoneNumber(v) {
@@ -57,6 +62,9 @@ const need = (value, name) => {
   return value;
 };
 
+// Rasm yoki audio bo'lsa, matn bo'sh qolishi mumkin.
+const textOr = (file, v, name, max = 5000) => (file ? str(v, max) : need(str(v, max), name));
+
 // Kiritilgan ma'lumotni tekshiradi va faqat kerakli maydonlarni qoldiradi.
 export function clean(kind, d = {}) {
   const base = { published: d.published !== false };
@@ -67,16 +75,21 @@ export function clean(kind, d = {}) {
     case 'video':
       return { ...base, title: need(str(d.title, 200), 'Dars nomi'), url: videoUrl(d.url), note: str(d.note, 2000) };
     case 'question':
-      return { ...base, text: need(str(d.text, 5000), 'Savol'), answer: need(str(d.answer, 10000), 'Javob'),
+      return { ...base, text: textOr(d.image, d.text, 'Savol'), answer: textOr(d.answer_image || d.answer_audio, d.answer, 'Javob', 10000),
         image: imageUrl(d.image), answer_image: imageUrl(d.answer_image), answer_audio: audioUrl(d.answer_audio) };
     case 'test': {
-      const all = (Array.isArray(d.options) ? d.options : []).slice(0, 6).map((o) => str(o, 1000));
-      const chosen = all[Number(d.correct)];
-      const options = all.filter(Boolean);
-      if (options.length < 2) throw new Error('Kamida 2 ta javob varianti kerak.');
-      if (new Set(options).size !== options.length) throw new Error('Javob variantlari takrorlanmasin.');
-      if (d.correct === null || d.correct === '' || d.correct === undefined || !chosen) throw new Error("To'g'ri javobni belgilang.");
-      return { ...base, text: need(str(d.text, 5000), 'Savol'), options, correct: options.indexOf(chosen),
+      const texts = Array.isArray(d.options) ? d.options : [];
+      const pics = Array.isArray(d.option_images) ? d.option_images : [];
+      const all = [0, 1, 2, 3, 4, 5].map((n) => ({ text: str(texts[n], 1000), pic: imageUrl(pics[n]) }));
+      const filled = all.filter((o) => o.text || o.pic);
+      if (filled.length < 2) throw new Error('Kamida 2 ta javob varianti kerak.');
+      const named = filled.filter((o) => o.text).map((o) => o.text);
+      if (new Set(named).size !== named.length) throw new Error('Javob variantlari takrorlanmasin.');
+      const picked = d.correct === null || d.correct === '' || d.correct === undefined ? -1 : filled.indexOf(all[Number(d.correct)]);
+      if (picked < 0) throw new Error("To'g'ri javobni belgilang.");
+      const options = filled.map((o) => o.text);
+      const option_images = filled.some((o) => o.pic) ? filled.map((o) => o.pic) : [];
+      return { ...base, text: textOr(d.image, d.text, 'Savol'), options, option_images, correct: picked,
         explanation: str(d.explanation, 5000), image: imageUrl(d.image), explanation_image: imageUrl(d.explanation_image),
         explanation_audio: audioUrl(d.explanation_audio) };
     }
