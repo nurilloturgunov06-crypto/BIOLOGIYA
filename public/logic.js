@@ -1,0 +1,144 @@
+// Server ham, brauzer ham ishlatadigan umumiy qoidalar.
+export const KINDS = ['topic', 'video', 'question', 'test', 'problem'];
+export const HELPER_KINDS = ['question', 'test']; // yordamchi kirita oladigan bo'limlar
+export const MEDIA = ['url', 'image', 'answer_image', 'explanation_image', 'solution_image'];
+
+// "90 123 45 67", "+998901234567" -> "+998901234567"
+export function phoneNumber(v) {
+  const raw = String(v ?? '').trim();
+  let d = raw.replace(/[\s()\-.]/g, '').replace(/^\+|^00/, '');
+  if (/^\d{9}$/.test(d)) d = '998' + d;
+  if (!/^[1-9]\d{9,14}$/.test(d) || (d.startsWith('998') && d.length !== 12)) throw new Error("Telefon raqamini to'liq yozing, masalan +998 90 123 45 67.");
+  return '+' + d;
+}
+export function person(d) {
+  const line = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+  const name = line(d.name, 60);
+  if (name.length < 2) throw new Error('Ism va familiyangizni yozing.');
+  return { name, group: line(d.group, 30), phone: phoneNumber(d.phone) };
+}
+export function newPassword(v) {
+  if (String(v ?? '').length < 8) throw new Error("Parol kamida 8 belgidan iborat bo'lsin.");
+  return String(v);
+}
+
+const str = (v, max) => String(v ?? '').trim().slice(0, max);
+
+export function youtubeId(url) {
+  const m = String(url).match(
+    /^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})(?![\w-])/
+  );
+  return m ? m[1] : null;
+}
+
+export const isBlob = (u) => /^https:\/\/[\w-]+\.public\.blob\.vercel-storage\.com\/[\w./%-]+$/.test(u);
+const isUpload = (u) => isBlob(u) || /^blob:/.test(u); // blob: faqat ko'rgazma maketda uchraydi
+
+export function videoUrl(v) {
+  const url = str(v, 500);
+  if (!url || youtubeId(url) || isUpload(url)) return url;
+  if (/^https:\/\/\S+\.(mp4|webm)(\?\S*)?$/i.test(url)) return url;
+  throw new Error("Video havolasi noto'g'ri. YouTube havolasini kiriting yoki MP4/WebM fayl yuklang.");
+}
+
+function imageUrl(v) {
+  const url = str(v, 500);
+  if (!url || isUpload(url)) return url;
+  throw new Error("Rasmni fayl sifatida yuklang.");
+}
+
+const need = (value, name) => {
+  if (!value) throw new Error(`"${name}" maydonini to'ldiring.`);
+  return value;
+};
+
+// Kiritilgan ma'lumotni tekshiradi va faqat kerakli maydonlarni qoldiradi.
+export function clean(kind, d = {}) {
+  const base = { published: d.published !== false };
+  switch (kind) {
+    case 'topic':
+      return { ...base, title: need(str(d.title, 200), 'Mavzu nomi'), section: str(d.section, 100),
+        order: Number(d.order) || 0, summary: str(d.summary, 500), body: str(d.body, 100000), image: imageUrl(d.image) };
+    case 'video':
+      return { ...base, title: need(str(d.title, 200), 'Dars nomi'), url: videoUrl(d.url), note: str(d.note, 2000) };
+    case 'question':
+      return { ...base, text: need(str(d.text, 5000), 'Savol'), answer: need(str(d.answer, 10000), 'Javob'),
+        image: imageUrl(d.image), answer_image: imageUrl(d.answer_image) };
+    case 'test': {
+      const all = (Array.isArray(d.options) ? d.options : []).slice(0, 6).map((o) => str(o, 1000));
+      const chosen = all[Number(d.correct)];
+      const options = all.filter(Boolean);
+      if (options.length < 2) throw new Error('Kamida 2 ta javob varianti kerak.');
+      if (new Set(options).size !== options.length) throw new Error('Javob variantlari takrorlanmasin.');
+      if (d.correct === null || d.correct === '' || d.correct === undefined || !chosen) throw new Error("To'g'ri javobni belgilang.");
+      return { ...base, text: need(str(d.text, 5000), 'Savol'), options, correct: options.indexOf(chosen),
+        explanation: str(d.explanation, 5000), image: imageUrl(d.image), explanation_image: imageUrl(d.explanation_image) };
+    }
+    case 'problem':
+      return { ...base, title: need(str(d.title, 200), 'Masala nomi'), text: need(str(d.text, 10000), 'Masala sharti'),
+        url: videoUrl(d.url), solution: str(d.solution, 20000), image: imageUrl(d.image), solution_image: imageUrl(d.solution_image) };
+  }
+  throw new Error("Noma'lum bo'lim.");
+}
+
+// O'quvchiga ko'rinadigan qism: yashirin materiallar va test kalitlari chiqarib tashlanadi.
+export function publicView(items) {
+  const topics = new Set(items.filter((i) => i.kind === 'topic' && i.published).map((i) => i.id));
+  return items
+    .filter((i) => i.published && (i.kind === 'topic' || topics.has(i.topic_id)))
+    .map((i) => {
+      if (i.kind !== 'test') return i;
+      const { correct, explanation, explanation_image, ...rest } = i;
+      return rest;
+    });
+}
+
+// answers: { [testId]: tanlangan variant raqami }
+export function checkTests(items, answers) {
+  const visible = new Set(publicView(items).filter((i) => i.kind === 'test').map((i) => i.id));
+  const results = {};
+  for (const t of items)
+    if (visible.has(t.id) && Object.hasOwn(answers, t.id))
+      results[t.id] = { ok: answers[t.id] === t.correct, correct: t.correct, explanation: t.explanation, image: t.explanation_image };
+  return results;
+}
+
+/* Matndan testlarni ajratadi. Savollar bo'sh qator yoki raqam bilan ajraladi:
+   1. Savol
+   A) variant
+   *B) to'g'ri variant        (yoki oxirida "Javob: B")
+   Izoh: tushuntirish */
+export function parseTests(text) {
+  const tests = [];
+  const errors = [];
+  let cur = null;
+  const flush = () => {
+    if (!cur) return;
+    try { tests.push(clean('test', cur)); }
+    catch (e) { errors.push(`${tests.length + errors.length + 1}-savol ("${cur.text.slice(0, 40)}"): ${e.message}`); }
+    cur = null;
+  };
+  let blank = false;
+  for (const raw of String(text).split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) { blank = true; continue; }
+    const opt = line.match(/^(\*|\+)?\s*([A-Fa-f])\s*[).]\s*(.+)$/);
+    const key = line.match(/^(?:to'g'ri\s+)?javob\s*[:\-]\s*([A-Fa-f])\b/i);
+    const note = line.match(/^izoh\s*:\s*(.+)$/i);
+    const num = line.match(/^\d+\s*[.)]\s*(.+)$/);
+    if (cur && opt) {
+      if (opt[1]) cur.correct = cur.options.length;
+      cur.options.push(opt[3]);
+    } else if (cur && key) cur.correct = key[1].toUpperCase().charCodeAt(0) - 65;
+    else if (cur && note) cur.explanation = note[1];
+    else if (!cur || (cur.options.length && (num || blank))) {
+      flush();
+      cur = { text: num ? num[1] : line, options: [], correct: null, explanation: '' };
+    } else if (cur.explanation) cur.explanation += ' ' + line;
+    else if (cur.options.length) cur.options[cur.options.length - 1] += ' ' + line;
+    else cur.text += '\n' + line;
+    blank = false;
+  }
+  flush();
+  return { tests, errors };
+}
