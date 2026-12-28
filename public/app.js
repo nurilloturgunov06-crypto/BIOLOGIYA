@@ -58,6 +58,9 @@ function player(url, title) {
   return `<div class="player novideo">Video hali qo'shilmagan</div>`;
 }
 const image = (url, alt = 'Savolga oid rasm') => (url ? `<p><img src="${esc(url)}" alt="${alt}" loading="lazy"></p>` : '');
+// Admin va yordamchi materialni o'quvchi sahifasining o'zidan tahrirlashga o'tadi.
+const editLink = (i) => (isAdmin() || (isStaff() && HELPER_KINDS.includes(i.kind) && i.author === me.id)
+  ? `<p class="small"><a href="#admin-${i.kind}-${i.id}">Tahrirlash yoki rasm qo'yish</a></p>` : '');
 const empty = (what) => `<p class="muted">${what} hali qo'shilmagan.</p>`;
 
 /* ---------- O'quvchi sahifalari ---------- */
@@ -96,8 +99,8 @@ function home() {
 
 const show = {
   video: (v) => `<article>${player(v.url, v.title)}<h3>${esc(v.title)}</h3><p class="muted pre">${esc(v.note)}</p></article>`,
-  question: (q) => `<details><summary>${esc(q.text)}</summary><div>${image(q.image)}<div class="text">${rich(q.answer)}</div>${image(q.answer_image, 'Javobga oid rasm')}</div></details>`,
-  problem: (p) => `<article class="problem"><h3>${esc(p.title)}</h3><div class="text">${rich(p.text)}</div>${image(p.image)}
+  question: (q) => `<details><summary>${esc(q.text)}</summary><div>${image(q.image)}<div class="text">${rich(q.answer)}</div>${image(q.answer_image, 'Javobga oid rasm')}${editLink(q)}</div></details>`,
+  problem: (p) => `<article class="problem"><h3>${esc(p.title)}</h3><div class="text">${rich(p.text)}</div>${image(p.image)}${editLink(p)}
     <details><summary>Yechimni ko'rish</summary><div>${p.url ? `<div style="max-width:640px;margin-bottom:16px">${player(p.url, p.title + ' yechimi')}</div>` : ''}
     <div class="text">${rich(p.solution)}</div>${image(p.solution_image, 'Yechimga oid rasm')}${p.url || p.solution || p.solution_image ? '' : empty('Yechim')}</div></details></article>`,
 };
@@ -144,7 +147,7 @@ function quiz(id) {
   if (!tests.length) return (main.innerHTML = `<div class="wrap">${empty('Testlar')}</div>`);
   main.innerHTML = `<div class="wrap narrow"><h1>${mixed ? 'Aralash test' : esc(t.title)}</h1>
     <p class="muted" style="margin:12px 0 28px">${tests.length} ta savol. Javobni belgilashingiz bilan u qabul qilinadi va izohi chiqadi. Reytingga har bir savolga bergan birinchi javobingiz yoziladi.</p>
-    ${tests.map((q, n) => `<fieldset data-id="${q.id}"><legend class="pre">${n + 1}. ${esc(q.text)}</legend>${image(q.image)}
+    ${tests.map((q, n) => `<fieldset data-id="${q.id}"><legend class="pre">${n + 1}. ${esc(q.text)}</legend>${image(q.image)}${editLink(q)}
       ${q.options.map((o, i) => `<label class="opt"><input type="radio" id="a-${q.id}-${i}" name="q${q.id}" value="${i}"><span>${letter(i)}) ${esc(o)}</span></label>`).join('')}<div aria-live="polite"></div></fieldset>`).join('')}
     <div id="score" tabindex="-1"><p class="muted" id="left">Javob berildi: 0 / ${tests.length}</p></div></div>`;
   let done = 0, ok = 0;
@@ -371,13 +374,15 @@ function adminForm(kind, id, preset) {
     if (!file) return;
     const state = $(`[data-state=${inp.dataset.into}]`, form);
     uploading++;
+    let done = false; // kechikkan foiz xabari yakuniy yozuvni bosib ketmasin
     try {
-      const url = await upload(file, (p) => (state.textContent = `Yuklanmoqda: ${p}%`));
+      const url = await upload(file, (p) => { if (!done) state.textContent = `Yuklanmoqda: ${p}%`; });
+      done = true;
       form.elements[inp.dataset.into].value = url;
       state.textContent = "Fayl yuklandi. Endi saqlang.";
       const box = $(`[data-pic=${inp.dataset.into}]`, form);
       if (box) { $('img', box).src = url; box.hidden = false; }
-    } catch (e) { state.textContent = e.message; }
+    } catch (e) { done = true; state.textContent = e.message; }
     inp.value = '';
     uploading--;
   }));
