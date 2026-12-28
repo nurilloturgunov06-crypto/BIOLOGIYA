@@ -391,8 +391,8 @@ const FORMS = {
     + field('body', 'Mavzu matni', v.body, { area: 1, big: 1, hint: FORMAT }) + pic('image', 'Rasm', v.image),
   video: (v) => field('title', 'Dars nomi', v.title, { req: 1 }) + videoFields('Video havolasi', v) + field('note', 'Izoh', v.note, { area: 1 }),
   question: (v) => field('text', 'Savol', v.text, { area: 1, hint: "Rasm majburiy emas. Savol to'liq rasmda bo'lsa, matnni bo'sh qoldirsangiz bo'ladi." }) + pic('image', 'Savolga rasm', v.image) + field('answer', 'Javob', v.answer, { area: 1, hint: FORMAT }) + pic('answer_image', 'Javobga rasm', v.answer_image) + sound('answer_audio', 'Javobga audio', v.answer_audio),
-  test: (v) => field('text', 'Savol', v.text, { area: 1, hint: "Rasm majburiy emas. Savol to'liq rasmda bo'lsa, matnni bo'sh qoldirsangiz bo'ladi." }) + pic('image', 'Savolga rasm', v.image) + `<div class="form"><b>Javob variantlari</b><span class="hint">To'g'ri javobni belgilang. Javob matn, rasm yoki ikkalasi bo'lishi mumkin. Ortiqcha qatorlarni bo'sh qoldiring.</span>
-    ${[0, 1, 2, 3, 4, 5].map((i) => `<div class="optrow"><input type="radio" id="f-c${i}" name="correct" value="${i}" ${v.correct === i ? 'checked' : ''} aria-label="${letter(i)} to'g'ri javob"><span>${letter(i)}</span><input id="f-o${i}" name="option" value="${esc(v.options?.[i])}" aria-label="${letter(i)} variant"></div>${optionPic(i, v.option_images?.[i])}`).join('')}</div>`
+  test: (v) => field('text', 'Savol', v.text, { area: 1, hint: "Rasm majburiy emas. Savol to'liq rasmda bo'lsa, matnni bo'sh qoldirsangiz bo'ladi." }) + pic('image', 'Savolga rasm', v.image) + `<div class="form"><b>Javob variantlari</b><span class="hint">To'g'ri javobni belgilang. Javob matn, rasm yoki ikkalasi bo'lishi mumkin.</span>
+    ${Array.from({ length: Math.max(4, v.options?.length || 0) }, (_, i) => `<div class="optrow"><input type="radio" id="f-c${i}" name="correct" value="${i}" ${v.correct === i ? 'checked' : ''} aria-label="${letter(i)} to'g'ri javob"><span>${letter(i)}</span><input id="f-o${i}" name="option" value="${esc(v.options?.[i])}" aria-label="${letter(i)} variant"></div>${optionPic(i, v.option_images?.[i])}`).join('')}</div>`
     + field('explanation', "Izoh (o'quvchi javobni belgilagach chiqadi)", v.explanation, { area: 1 }) + pic('explanation_image', 'Izohga rasm', v.explanation_image) + sound('explanation_audio', 'Izohga audio', v.explanation_audio),
   problem: (v) => field('title', 'Masala nomi', v.title, { req: 1 }) + field('text', 'Masala sharti', v.text, { area: 1, req: 1 }) + pic('image', 'Rasm', v.image)
     + videoFields('Video yechim havolasi', v) + field('solution', 'Yozma yechim', v.solution, { area: 1, hint: FORMAT }) + pic('solution_image', 'Yechimga rasm', v.solution_image),
@@ -450,7 +450,7 @@ function adminForm(kind, id, preset) {
 }
 /* Excel: ikkita varaq, export va import bir xil ko'rinishda. */
 const COLS = {
-  test: ['Mavzu', 'Savol', 'A', 'B', 'C', 'D', 'E', 'F', "To'g'ri javob", 'Izoh'],
+  test: ['Mavzu', 'Savol', 'A', 'B', 'C', 'D', "To'g'ri javob", 'Izoh'],
   question: ['Mavzu', 'Savol', 'Javob'],
 };
 function exportQuestions() {
@@ -458,7 +458,7 @@ function exportQuestions() {
   const rows = (kind, cells) => [COLS[kind], ...mine(kind).filter((i) => !filter || i.topic_id === Number(filter))
     .map((i) => [topicById(i.topic_id)?.title, i.text, ...cells(i)])];
   const blob = writeXlsx([
-    { name: LABEL.test[0], rows: rows('test', (t) => [...Array.from({ length: 6 }, (_, n) => t.options[n] ?? ''), letter(t.correct), t.explanation]) },
+    { name: LABEL.test[0], rows: rows('test', (t) => [...Array.from({ length: 4 }, (_, n) => t.options[n] ?? ''), letter(t.correct), t.explanation]) },
     { name: LABEL.question[0], rows: rows('question', (q) => [q.answer]) },
   ]);
   const a = document.createElement('a');

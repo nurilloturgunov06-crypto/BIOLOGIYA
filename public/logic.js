@@ -108,6 +108,7 @@ export function clean(kind, d = {}) {
       const pics = Array.isArray(d.option_images) ? d.option_images : [];
       const all = [0, 1, 2, 3, 4, 5].map((n) => ({ text: str(texts[n], 1000), pic: imageUrl(pics[n]) }));
       const filled = all.filter((o) => o.text || o.pic);
+      if (filled.length > 4) throw new Error("Javob varianti 4 tadan oshmasin: A, B, C, D.");
       if (filled.length < 2) throw new Error('Kamida 2 ta javob varianti kerak.');
       const named = filled.filter((o) => o.text).map((o) => o.text);
       if (new Set(named).size !== named.length) throw new Error('Javob variantlari takrorlanmasin.');
