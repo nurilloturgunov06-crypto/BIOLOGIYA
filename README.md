@@ -1,4 +1,4 @@
-# Biologiya darslari (Vercel uchun)
+# Billi Bolalar Akademiyasi: biologiya sayti (Vercel uchun)
 
 - `public/`: sahifalar. `api/` va `lib/`: server qismi. Ma'lumotlar Neon Postgres bazasida, rasm va videolar Vercel Blob omborida.
 - Jadvallar va 3 ta namuna mavzu birinchi ochilishda o'zi yaratiladi.
