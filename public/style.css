@@ -89,8 +89,8 @@ audio{width:100%;max-width:460px;display:block}.pic{flex-wrap:wrap}.pic audio{fl
 .opt span img{display:block;margin-top:8px;max-height:240px;width:auto}
 .optpic{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:-8px 0 6px 54px}
 .optpic .pic{flex-basis:100%}
-.optpic label{position:relative}.optpic input[type=file]{position:absolute;inset:0;opacity:0;padding:0;cursor:pointer}
-.optpic label:focus-within{outline:3px solid var(--link);outline-offset:2px}
+.optpic label,.filebtn{position:relative}.optpic input[type=file],.filebtn input[type=file]{position:absolute;inset:0;opacity:0;padding:0;cursor:pointer}
+.optpic label:focus-within,.filebtn:focus-within{outline:3px solid var(--link);outline-offset:2px}
 ::placeholder{color:#8696bd;opacity:1}
 .num{white-space:nowrap}
 .hero h1 span{white-space:nowrap}
@@ -98,3 +98,5 @@ input::file-selector-button{font:600 14px Onest,sans-serif;color:#fff;background
 @media(max-width:760px){.hero>div{padding-top:28px}}
 .next{margin-bottom:36px;background:var(--blue)}.next:hover{background:#2f5df0}.next .counts{color:#fff}
 .lesson{background:var(--panel);border-radius:12px;padding:22px 24px;margin-bottom:16px}.lesson h2{margin-bottom:6px}.lesson p{margin-bottom:12px}.lesson .time{color:var(--link);margin-bottom:6px}.lesson .time b{color:var(--ok);margin-left:8px}
+.btn.alt.rec{background:#c62839;border-color:#c62839;color:#fff}
+.f>.row{margin:8px 0}

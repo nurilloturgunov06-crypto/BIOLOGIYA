@@ -24,3 +24,5 @@ Admin panel → Onlayn darslar bo'limida dars vaqti va Zoom taklif havolasi kiri
 Yangi fayllar papkasini Vercel'dagi shu loyiha ustiga tashlang. Bazadagi ma'lumotlar o'zgarmaydi.
 
 `public/blob-client.js` fayli `@vercel/blob/client` paketidan esbuild bilan yig'ilgan.
+
+`public/mp3.js` fayli `@breezystack/lamejs` 1.2.7 (LGPL-3.0), izohga ovoz yozishda MP3 qilish uchun.

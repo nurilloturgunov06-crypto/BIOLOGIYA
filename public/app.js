@@ -1,5 +1,6 @@
 import { api, upload, demo } from './api.js';
 import { HELPER_KINDS, NO_TOPIC, clean, lessonState, youtubeId, parseTests } from './logic.js';
+import { MAX_SECONDS, record, toMp3 } from './recorder.js';
 import { writeXlsx, readXlsx } from './excel.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -62,7 +63,7 @@ const optionImage = (q, i) => (q.option_images?.[i] ? `<img src="${esc(q.option_
 const audio = (url, label) => (url ? `<p><audio src="${esc(url)}" controls preload="none" aria-label="${label}"></audio></p>` : '');
 // Admin va yordamchi materialni o'quvchi sahifasining o'zidan tahrirlashga o'tadi.
 const editLink = (i) => (isAdmin() || (isStaff() && HELPER_KINDS.includes(i.kind) && i.author === me.id)
-  ? `<p class="small"><a href="#admin-${i.kind}-${i.id}">Tahrirlash, rasm yoki audio qo'yish</a></p>` : '');
+  ? `<p class="small"><a href="#admin-${i.kind}-${i.id}">Tahrirlash, rasm yoki ovoz qo'yish</a></p>` : '');
 const empty = (what) => `<p class="muted">${what} hali qo'shilmagan.</p>`;
 
 /* ---------- O'quvchi sahifalari ---------- */
@@ -379,7 +380,9 @@ const pic = (name, label, v) => fileField(name, `${label} (JPG, PNG, WebP, ixtiy
 const optionPic = (i, v) => `<div class="optpic"><label class="btn alt small">${letter(i)} javobga rasm (ixtiyoriy)<input type="file" id="f-oi${i}" data-into="option_image_${i}" accept="image/jpeg,image/png,image/webp"></label>
   <span class="hint" data-state="option_image_${i}"></span>
   <div class="pic" data-pic="option_image_${i}" ${v ? '' : 'hidden'}><img src="${esc(v)}" alt="${letter(i)} javob rasmi"><button type="button" class="btn alt small" data-clear="option_image_${i}">Rasmni olib tashlash</button><input type="hidden" name="option_image_${i}" value="${esc(v)}"></div></div>`;
-const sound = (name, label, v) => fileField(name, `${label} (MP3, M4A, OGG, 10 MB gacha, ixtiyoriy)`, v, '.mp3,.m4a,.ogg,.oga,.opus,audio/mpeg,audio/mp4,audio/ogg')
+const sound = (name, label, v) => `<div class="f"><b>${label} (ixtiyoriy)</b><div class="row"><button type="button" class="btn alt" data-record="${name}">${v ? 'Qayta yozish' : 'Ovoz yozish'}</button>
+  <label class="btn alt filebtn">Audio fayl yuklash<input type="file" id="f-${name}-file" data-into="${name}" accept=".mp3,.m4a,.ogg,.oga,.opus,audio/mpeg,audio/mp4,audio/ogg"></label></div>
+  <span class="hint" data-state="${name}" role="status">Mikrofonda ${MAX_SECONDS / 60} daqiqagacha yozing yoki MP3, M4A, OGG fayl yuklang (10 MB gacha).</span></div>`
   + `<div class="pic" data-pic="${name}" ${v ? '' : 'hidden'}><audio ${v ? `src="${esc(v)}"` : ''} controls preload="none" aria-label="Yuklangan audio"></audio><button type="button" class="btn alt small" data-clear="${name}">Audioni olib tashlash</button><input type="hidden" name="${name}" value="${esc(v)}"></div>`;
 const FORMAT = "Kichik sarlavha: ## Sarlavha. Ro'yxat: - band. Qalin yozuv: **so'z**.";
 const videoFields = (label, v) => field('url', label, v.url, { hint: "YouTube havolasi. Faqat havola orqali ochiladigan (unlisted) video ham bo'ladi." })
@@ -390,10 +393,10 @@ const FORMS = {
     + field('order', 'Tartib raqami', v.order ?? of('topic').length + 1, { type: 'number' }) + field('summary', 'Qisqa tavsif', v.summary, { area: 1 })
     + field('body', 'Mavzu matni', v.body, { area: 1, big: 1, hint: FORMAT }) + pic('image', 'Rasm', v.image),
   video: (v) => field('title', 'Dars nomi', v.title, { req: 1 }) + videoFields('Video havolasi', v) + field('note', 'Izoh', v.note, { area: 1 }),
-  question: (v) => field('text', 'Savol', v.text, { area: 1, hint: "Rasm majburiy emas. Savol to'liq rasmda bo'lsa, matnni bo'sh qoldirsangiz bo'ladi." }) + pic('image', 'Savolga rasm', v.image) + field('answer', 'Javob', v.answer, { area: 1, hint: FORMAT }) + pic('answer_image', 'Javobga rasm', v.answer_image) + sound('answer_audio', 'Javobga audio', v.answer_audio),
+  question: (v) => field('text', 'Savol', v.text, { area: 1, hint: "Rasm majburiy emas. Savol to'liq rasmda bo'lsa, matnni bo'sh qoldirsangiz bo'ladi." }) + pic('image', 'Savolga rasm', v.image) + field('answer', 'Javob', v.answer, { area: 1, hint: FORMAT }) + sound('answer_audio', 'Javobga ovoz', v.answer_audio) + pic('answer_image', 'Javobga rasm', v.answer_image),
   test: (v) => field('text', 'Savol', v.text, { area: 1, hint: "Rasm majburiy emas. Savol to'liq rasmda bo'lsa, matnni bo'sh qoldirsangiz bo'ladi." }) + pic('image', 'Savolga rasm', v.image) + `<div class="form"><b>Javob variantlari</b><span class="hint">To'g'ri javobni belgilang. Javob matn, rasm yoki ikkalasi bo'lishi mumkin.</span>
     ${Array.from({ length: Math.max(4, v.options?.length || 0) }, (_, i) => `<div class="optrow"><input type="radio" id="f-c${i}" name="correct" value="${i}" ${v.correct === i ? 'checked' : ''} aria-label="${letter(i)} to'g'ri javob"><span>${letter(i)}</span><input id="f-o${i}" name="option" value="${esc(v.options?.[i])}" aria-label="${letter(i)} variant"></div>${optionPic(i, v.option_images?.[i])}`).join('')}</div>`
-    + field('explanation', "Izoh (o'quvchi javobni belgilagach chiqadi)", v.explanation, { area: 1 }) + pic('explanation_image', 'Izohga rasm', v.explanation_image) + sound('explanation_audio', 'Izohga audio', v.explanation_audio),
+    + field('explanation', "Izoh (o'quvchi javobni belgilagach chiqadi)", v.explanation, { area: 1 }) + sound('explanation_audio', 'Izohga ovoz', v.explanation_audio) + pic('explanation_image', 'Izohga rasm', v.explanation_image),
   problem: (v) => field('title', 'Masala nomi', v.title, { req: 1 }) + field('text', 'Masala sharti', v.text, { area: 1, req: 1 }) + pic('image', 'Rasm', v.image)
     + videoFields('Video yechim havolasi', v) + field('solution', 'Yozma yechim', v.solution, { area: 1, hint: FORMAT }) + pic('solution_image', 'Yechimga rasm', v.solution_image),
   lesson: (v) => field('title', 'Dars nomi', v.title, { req: 1 }) + field('start', 'Kuni va soati', v.start, { type: 'datetime-local', req: 1, hint: 'Toshkent vaqti bilan' })
@@ -402,6 +405,7 @@ const FORMS = {
     + field('code', 'Zoom paroli (ixtiyoriy)', v.code) + field('note', 'Izoh (ixtiyoriy)', v.note, { area: 1 }),
 };
 
+let mic = null; // hozir yozilayotgan ovoz
 function adminForm(kind, id, preset) {
   const isNew = id === 'yangi';
   const v = isNew ? { published: true, topic_id: preset || filter } : mine(kind).find((i) => i.id === Number(id));
@@ -413,32 +417,82 @@ function adminForm(kind, id, preset) {
   const form = $('form', main);
   let more = false;
   form.querySelectorAll('button[value]').forEach((b) => (b.onclick = () => { more = b.value === 'more'; }));
-  let uploading = 0;
-  form.querySelectorAll('[data-into]').forEach((inp) => (inp.onchange = async () => {
-    const file = inp.files[0];
-    if (!file) return;
-    const state = $(`[data-state=${inp.dataset.into}]`, form);
-    uploading++;
+  let busy = 0; // tugamagan yuklash va yozishlar soni
+  const put = async (name, file) => {
+    const state = $(`[data-state=${name}]`, form);
     let done = false; // kechikkan foiz xabari yakuniy yozuvni bosib ketmasin
     try {
       const url = await upload(file, (p) => { if (!done) state.textContent = `Yuklanmoqda: ${p}%`; });
-      done = true;
-      form.elements[inp.dataset.into].value = url;
-      state.textContent = "Fayl yuklandi. Endi saqlang.";
-      const box = $(`[data-pic=${inp.dataset.into}]`, form);
+      form.elements[name].value = url;
+      state.textContent = 'Fayl yuklandi. Endi saqlang.';
+      const box = $(`[data-pic=${name}]`, form);
       if (box) { $('img, audio', box).src = url; box.hidden = false; }
-    } catch (e) { done = true; state.textContent = e.message; }
+    } catch (e) { state.textContent = e.message; }
+    done = true;
+  };
+  form.querySelectorAll('[data-into]').forEach((inp) => (inp.onchange = async () => {
+    const file = inp.files[0];
+    if (!file) return;
+    busy++;
+    await put(inp.dataset.into, file);
     inp.value = '';
-    uploading--;
+    busy--;
+  }));
+  form.querySelectorAll('[data-record]').forEach((b) => (b.onclick = async () => {
+    if (b.stop) return b.stop();
+    if (mic) return toast("Avval boshlangan yozuvni to'xtating.");
+    const name = b.dataset.record;
+    const state = $(`[data-state=${name}]`, form);
+    const others = [b, $(`[data-into=${name}]`, form), $(`[data-clear=${name}]`, form)];
+    others.forEach((el) => (el.disabled = true));
+    busy++;
+    mic = { cancel() {} };
+    let timer;
+    try {
+      state.textContent = 'Mikrofonga ruxsat bering.';
+      const rec = await record();
+      if (!form.isConnected) return rec.cancel(); // ruxsat kutilayotganda boshqa sahifaga o'tilgan
+      mic = rec;
+      $('audio', form.elements[name].parentElement).pause();
+      const start = Date.now();
+      const tick = () => {
+        const sec = Math.floor((Date.now() - start) / 1000);
+        state.textContent = `Yozilmoqda: ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+        if (sec >= MAX_SECONDS) rec.stop();
+      };
+      tick();
+      timer = setInterval(tick, 250);
+      b.stop = rec.stop;
+      b.disabled = false;
+      b.textContent = "Yozishni to'xtatish";
+      b.classList.add('rec');
+      const raw = await rec.result;
+      clearInterval(timer);
+      b.stop = null;
+      b.disabled = true;
+      b.classList.remove('rec');
+      if (!raw) return;
+      state.textContent = 'Ovoz tayyorlanmoqda.';
+      await put(name, await toMp3(raw, (p) => (state.textContent = `Ovoz tayyorlanmoqda: ${p}%`)));
+    } catch (e) { state.textContent = e.message; }
+    finally {
+      clearInterval(timer);
+      mic = null;
+      busy--;
+      b.textContent = form.elements[name].value ? 'Qayta yozish' : 'Ovoz yozish';
+      others.forEach((el) => (el.disabled = false));
+    }
   }));
   form.querySelectorAll('[data-clear]').forEach((b) => (b.onclick = () => {
     form.elements[b.dataset.clear].value = '';
+    const again = $(`[data-record=${b.dataset.clear}]`, form);
+    if (again) again.textContent = 'Ovoz yozish';
     $(`[data-state=${b.dataset.clear}]`, form).textContent = 'Olib tashlandi. Endi saqlang.';
     b.parentElement.hidden = true;
     $('audio', b.parentElement)?.pause();
   }));
   onSubmit(form, async (f) => {
-    if (uploading) throw new Error('Fayl yuklanib bo\'lishini kuting.');
+    if (busy) throw new Error("Ovoz yozilayotgan bo'lsa, to'xtating, keyin fayl yuklanib bo'lishini kuting.");
     const body = { ...Object.fromEntries(f), kind, published: f.has('published') };
     if (kind === 'test') { body.options = f.getAll('option'); body.option_images = body.options.map((_, i) => f.get(`option_image_${i}`)); body.correct = f.has('correct') ? Number(f.get('correct')) : null; }
     await api(isNew ? 'POST' : 'PUT', isNew ? 'items' : 'items/' + v.id, body);
@@ -559,6 +613,7 @@ const ROUTES = {
 };
 async function route() {
   token++;
+  mic?.cancel();
   const [page, ...args] = (location.hash.slice(1) || 'bosh').split('-');
   const active = { mavzu: 'bosh', test: 'testlar' }[page] || page;
   $('#nav').innerHTML = [...NAV, ...(isStaff() ? [['admin', isAdmin() ? 'Admin' : 'Savol kiritish']] : []), me ? ['hisob', 'Hisobim'] : ['kirish', 'Kirish']].map(([h, l]) => `<a href="#${h}" ${h === active ? 'aria-current="page"' : ''}>${l}</a>`).join('');
