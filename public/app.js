@@ -58,9 +58,10 @@ function player(url, title) {
   return `<div class="player novideo">Video hali qo'shilmagan</div>`;
 }
 const image = (url, alt = 'Savolga oid rasm') => (url ? `<p><img src="${esc(url)}" alt="${alt}" loading="lazy"></p>` : '');
+const audio = (url, label) => (url ? `<p><audio src="${esc(url)}" controls preload="none" aria-label="${label}"></audio></p>` : '');
 // Admin va yordamchi materialni o'quvchi sahifasining o'zidan tahrirlashga o'tadi.
 const editLink = (i) => (isAdmin() || (isStaff() && HELPER_KINDS.includes(i.kind) && i.author === me.id)
-  ? `<p class="small"><a href="#admin-${i.kind}-${i.id}">Tahrirlash yoki rasm qo'yish</a></p>` : '');
+  ? `<p class="small"><a href="#admin-${i.kind}-${i.id}">Tahrirlash, rasm yoki audio qo'yish</a></p>` : '');
 const empty = (what) => `<p class="muted">${what} hali qo'shilmagan.</p>`;
 
 /* ---------- O'quvchi sahifalari ---------- */
@@ -99,7 +100,7 @@ function home() {
 
 const show = {
   video: (v) => `<article>${player(v.url, v.title)}<h3>${esc(v.title)}</h3><p class="muted pre">${esc(v.note)}</p></article>`,
-  question: (q) => `<details><summary>${esc(q.text)}</summary><div>${image(q.image)}<div class="text">${rich(q.answer)}</div>${image(q.answer_image, 'Javobga oid rasm')}${editLink(q)}</div></details>`,
+  question: (q) => `<details><summary>${esc(q.text)}</summary><div>${image(q.image)}<div class="text">${rich(q.answer)}</div>${image(q.answer_image, 'Javobga oid rasm')}${audio(q.answer_audio, 'Javobning audio izohi')}${editLink(q)}</div></details>`,
   problem: (p) => `<article class="problem"><h3>${esc(p.title)}</h3><div class="text">${rich(p.text)}</div>${image(p.image)}${editLink(p)}
     <details><summary>Yechimni ko'rish</summary><div>${p.url ? `<div style="max-width:640px;margin-bottom:16px">${player(p.url, p.title + ' yechimi')}</div>` : ''}
     <div class="text">${rich(p.solution)}</div>${image(p.solution_image, 'Yechimga oid rasm')}${p.url || p.solution || p.solution_image ? '' : empty('Yechim')}</div></details></article>`,
@@ -170,7 +171,7 @@ function quiz(id) {
       if (i === r.correct) { l.classList.add('right'); l.insertAdjacentHTML('beforeend', "<b>To'g'ri javob</b>"); }
       else if ($('input', l).checked) { l.classList.add('wrong'); l.insertAdjacentHTML('beforeend', '<b>Sizning javobingiz</b>'); }
     });
-    out.innerHTML = `<div class="note"><b>${r.ok ? "To'g'ri" : "Noto'g'ri"}</b>${rich(r.explanation)}${image(r.image, 'Izohga oid rasm')}</div>`;
+    out.innerHTML = `<div class="note"><b>${r.ok ? "To'g'ri" : "Noto'g'ri"}</b>${rich(r.explanation)}${image(r.image, 'Izohga oid rasm')}${audio(r.audio, 'Audio izoh')}</div>`;
     if (!$('#score')) return;
     $('#score').innerHTML = done < tests.length ? `<p class="muted">Javob berildi: ${done} / ${tests.length}, to'g'ri: ${ok}</p>`
       : `<div class="score"><strong>${ok} / ${tests.length}</strong><p>${Math.round((ok / tests.length) * 100)}% to'g'ri</p>
@@ -340,6 +341,8 @@ const fileField = (name, label, v, accept) => `<div class="f"><label class="f">$
   <span class="hint" data-state="${name}"></span></div>`;
 const pic = (name, label, v) => fileField(name, `${label} (JPG, PNG, WebP, ixtiyoriy)`, v, 'image/jpeg,image/png,image/webp')
   + `<div class="pic" data-pic="${name}" ${v ? '' : 'hidden'}><img src="${esc(v)}" alt="Yuklangan rasm"><button type="button" class="btn alt small" data-clear="${name}">Rasmni olib tashlash</button><input type="hidden" name="${name}" value="${esc(v)}"></div>`;
+const sound = (name, label, v) => fileField(name, `${label} (MP3, M4A, OGG, 10 MB gacha, ixtiyoriy)`, v, '.mp3,.m4a,.ogg,.oga,.opus,audio/mpeg,audio/mp4,audio/ogg')
+  + `<div class="pic" data-pic="${name}" ${v ? '' : 'hidden'}><audio ${v ? `src="${esc(v)}"` : ''} controls preload="none" aria-label="Yuklangan audio"></audio><button type="button" class="btn alt small" data-clear="${name}">Audioni olib tashlash</button><input type="hidden" name="${name}" value="${esc(v)}"></div>`;
 const FORMAT = "Kichik sarlavha: ## Sarlavha. Ro'yxat: - band. Qalin yozuv: **so'z**.";
 const videoFields = (label, v) => field('url', label, v.url, { hint: "YouTube havolasi. Faqat havola orqali ochiladigan (unlisted) video ham bo'ladi." })
   + fileField('url', 'Yoki kompyuterdan video yuklang (MP4, WebM, 100 MB gacha)', v.url, 'video/mp4,video/webm');
@@ -349,10 +352,10 @@ const FORMS = {
     + field('order', 'Tartib raqami', v.order ?? of('topic').length + 1, { type: 'number' }) + field('summary', 'Qisqa tavsif', v.summary, { area: 1 })
     + field('body', 'Mavzu matni', v.body, { area: 1, big: 1, hint: FORMAT }) + pic('image', 'Rasm', v.image),
   video: (v) => field('title', 'Dars nomi', v.title, { req: 1 }) + videoFields('Video havolasi', v) + field('note', 'Izoh', v.note, { area: 1 }),
-  question: (v) => field('text', 'Savol', v.text, { area: 1, req: 1 }) + field('answer', 'Javob', v.answer, { area: 1, req: 1, hint: FORMAT }) + pic('image', 'Savolga rasm', v.image) + pic('answer_image', 'Javobga rasm', v.answer_image),
+  question: (v) => field('text', 'Savol', v.text, { area: 1, req: 1 }) + field('answer', 'Javob', v.answer, { area: 1, req: 1, hint: FORMAT }) + pic('image', 'Savolga rasm', v.image) + pic('answer_image', 'Javobga rasm', v.answer_image) + sound('answer_audio', 'Javobga audio', v.answer_audio),
   test: (v) => field('text', 'Savol', v.text, { area: 1, req: 1 }) + pic('image', 'Savolga rasm', v.image) + `<div class="form"><b>Javob variantlari</b><span class="hint">To'g'ri javobni belgilang. Ortiqcha qatorlarni bo'sh qoldiring.</span>
     ${[0, 1, 2, 3, 4, 5].map((i) => `<div class="optrow"><input type="radio" id="f-c${i}" name="correct" value="${i}" ${v.correct === i ? 'checked' : ''} aria-label="${letter(i)} to'g'ri javob"><span>${letter(i)}</span><input id="f-o${i}" name="option" value="${esc(v.options?.[i])}" aria-label="${letter(i)} variant"></div>`).join('')}</div>`
-    + field('explanation', "Izoh (o'quvchi javobni belgilagach chiqadi)", v.explanation, { area: 1 }) + pic('explanation_image', 'Izohga rasm', v.explanation_image),
+    + field('explanation', "Izoh (o'quvchi javobni belgilagach chiqadi)", v.explanation, { area: 1 }) + pic('explanation_image', 'Izohga rasm', v.explanation_image) + sound('explanation_audio', 'Izohga audio', v.explanation_audio),
   problem: (v) => field('title', 'Masala nomi', v.title, { req: 1 }) + field('text', 'Masala sharti', v.text, { area: 1, req: 1 }) + pic('image', 'Rasm', v.image)
     + videoFields('Video yechim havolasi', v) + field('solution', 'Yozma yechim', v.solution, { area: 1, hint: FORMAT }) + pic('solution_image', 'Yechimga rasm', v.solution_image),
 };
@@ -381,15 +384,16 @@ function adminForm(kind, id, preset) {
       form.elements[inp.dataset.into].value = url;
       state.textContent = "Fayl yuklandi. Endi saqlang.";
       const box = $(`[data-pic=${inp.dataset.into}]`, form);
-      if (box) { $('img', box).src = url; box.hidden = false; }
+      if (box) { $('img, audio', box).src = url; box.hidden = false; }
     } catch (e) { done = true; state.textContent = e.message; }
     inp.value = '';
     uploading--;
   }));
   form.querySelectorAll('[data-clear]').forEach((b) => (b.onclick = () => {
     form.elements[b.dataset.clear].value = '';
-    $(`[data-state=${b.dataset.clear}]`, form).textContent = 'Rasm olib tashlandi. Endi saqlang.';
+    $(`[data-state=${b.dataset.clear}]`, form).textContent = 'Olib tashlandi. Endi saqlang.';
     b.parentElement.hidden = true;
+    $('audio', b.parentElement)?.pause();
   }));
   onSubmit(form, async (f) => {
     if (uploading) throw new Error('Fayl yuklanib bo\'lishini kuting.');
@@ -454,7 +458,7 @@ function sheetItems(sheets) {
 }
 function importPage() {
   main.innerHTML = `<div class="wrap narrow"><p><a href="#admin-test">Testlar ro'yxatiga qaytish</a></p><h1>Savollarni import qilish</h1>
-    <h2 style="margin:28px 0 10px">Excel fayldan</h2><p>Fayl ko'rinishi exportdagi bilan bir xil. Namuna kerak bo'lsa, avval export qiling va shu faylni to'ldiring. Saytda bor savollar ikkinchi marta qo'shilmaydi. Rasmlar Excelga kirmaydi, ularni savolni tahrirlab qo'shasiz.</p>
+    <h2 style="margin:28px 0 10px">Excel fayldan</h2><p>Fayl ko'rinishi exportdagi bilan bir xil. Namuna kerak bo'lsa, avval export qiling va shu faylni to'ldiring. Saytda bor savollar ikkinchi marta qo'shilmaydi. Rasm va audio Excelga kirmaydi, ularni savolni tahrirlab qo'shasiz.</p>
     <form class="form" id="xl"><label class="f">Excel fayl (.xlsx)<input id="i-file" type="file" accept=".xlsx"></label><div data-out aria-live="polite"></div><p class="err" role="alert"></p><div><button class="btn" disabled>Savollarni saqlash</button></div></form>
     <h2 style="margin:44px 0 10px">Matndan (faqat testlar)</h2><p>Testlarni Word yoki Telegramdan nusxalab joylang. To'g'ri javob oldiga * qo'ying yoki oxirida "Javob: B" deb yozing.</p>
     <form class="form" id="txt"><label class="f">Mavzu<select id="i-topic" name="topic_id" required><option value="">Mavzuni tanlang</option>${topicOptions(filter)}</select></label>

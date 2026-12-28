@@ -1,7 +1,7 @@
 // Server ham, brauzer ham ishlatadigan umumiy qoidalar.
 export const KINDS = ['topic', 'video', 'question', 'test', 'problem'];
 export const HELPER_KINDS = ['question', 'test']; // yordamchi kirita oladigan bo'limlar
-export const MEDIA = ['url', 'image', 'answer_image', 'explanation_image', 'solution_image'];
+export const MEDIA = ['url', 'image', 'answer_image', 'answer_audio', 'explanation_image', 'explanation_audio', 'solution_image'];
 
 // "90 123 45 67", "+998901234567" -> "+998901234567"
 export function phoneNumber(v) {
@@ -46,6 +46,11 @@ function imageUrl(v) {
   if (!url || isUpload(url)) return url;
   throw new Error("Rasmni fayl sifatida yuklang.");
 }
+function audioUrl(v) {
+  const url = str(v, 500);
+  if (!url || isUpload(url)) return url;
+  throw new Error("Audioni fayl sifatida yuklang.");
+}
 
 const need = (value, name) => {
   if (!value) throw new Error(`"${name}" maydonini to'ldiring.`);
@@ -63,7 +68,7 @@ export function clean(kind, d = {}) {
       return { ...base, title: need(str(d.title, 200), 'Dars nomi'), url: videoUrl(d.url), note: str(d.note, 2000) };
     case 'question':
       return { ...base, text: need(str(d.text, 5000), 'Savol'), answer: need(str(d.answer, 10000), 'Javob'),
-        image: imageUrl(d.image), answer_image: imageUrl(d.answer_image) };
+        image: imageUrl(d.image), answer_image: imageUrl(d.answer_image), answer_audio: audioUrl(d.answer_audio) };
     case 'test': {
       const all = (Array.isArray(d.options) ? d.options : []).slice(0, 6).map((o) => str(o, 1000));
       const chosen = all[Number(d.correct)];
@@ -72,7 +77,8 @@ export function clean(kind, d = {}) {
       if (new Set(options).size !== options.length) throw new Error('Javob variantlari takrorlanmasin.');
       if (d.correct === null || d.correct === '' || d.correct === undefined || !chosen) throw new Error("To'g'ri javobni belgilang.");
       return { ...base, text: need(str(d.text, 5000), 'Savol'), options, correct: options.indexOf(chosen),
-        explanation: str(d.explanation, 5000), image: imageUrl(d.image), explanation_image: imageUrl(d.explanation_image) };
+        explanation: str(d.explanation, 5000), image: imageUrl(d.image), explanation_image: imageUrl(d.explanation_image),
+        explanation_audio: audioUrl(d.explanation_audio) };
     }
     case 'problem':
       return { ...base, title: need(str(d.title, 200), 'Masala nomi'), text: need(str(d.text, 10000), 'Masala sharti'),
@@ -88,7 +94,7 @@ export function publicView(items) {
     .filter((i) => i.published && (i.kind === 'topic' || topics.has(i.topic_id)))
     .map((i) => {
       if (i.kind !== 'test') return i;
-      const { correct, explanation, explanation_image, ...rest } = i;
+      const { correct, explanation, explanation_image, explanation_audio, ...rest } = i;
       return rest;
     });
 }
@@ -99,7 +105,7 @@ export function checkTests(items, answers) {
   const results = {};
   for (const t of items)
     if (visible.has(t.id) && Object.hasOwn(answers, t.id))
-      results[t.id] = { ok: answers[t.id] === t.correct, correct: t.correct, explanation: t.explanation, image: t.explanation_image };
+      results[t.id] = { ok: answers[t.id] === t.correct, correct: t.correct, explanation: t.explanation, image: t.explanation_image, audio: t.explanation_audio };
   return results;
 }
 
