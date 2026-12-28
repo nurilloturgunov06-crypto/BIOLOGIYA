@@ -66,17 +66,18 @@ const editLink = (i) => (isAdmin() || (isStaff() && HELPER_KINDS.includes(i.kind
 const empty = (what) => `<p class="muted">${what} hali qo'shilmagan.</p>`;
 
 /* ---------- O'quvchi sahifalari ---------- */
-const chloro = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})"><ellipse rx="34" ry="19" fill="#3f8f3a"/><ellipse rx="34" ry="19" fill="none" stroke="#235f26" stroke-width="3"/>${[-16, 0, 16].map((d) => `<path d="M${d - 5} -7h10M${d - 5} 0h10M${d - 5} 7h10" stroke="#bfe58a" stroke-width="4" stroke-linecap="round"/>`).join('')}</g>`;
-const mito = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-32" y="-15" width="64" height="30" rx="15" fill="#f0a04b" stroke="#a9561a" stroke-width="3"/><path d="M-20 -8v13M-10 8v-13M0 -8v13M10 8v-13M20 -8v13" stroke="#a9561a" stroke-width="3" stroke-linecap="round"/></g>`;
+const chloro = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})"><ellipse rx="34" ry="19" fill="#22a7f0"/><ellipse rx="34" ry="19" fill="none" stroke="#0a5f9e" stroke-width="3"/>${[-16, 0, 16].map((d) => `<path d="M${d - 5} -7h10M${d - 5} 0h10M${d - 5} 7h10" stroke="#c9f0ff" stroke-width="4" stroke-linecap="round"/>`).join('')}</g>`;
+const mito = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-32" y="-15" width="64" height="30" rx="15" fill="#8f9dff" stroke="#3438a8" stroke-width="3"/><path d="M-20 -8v13M-10 8v-13M0 -8v13M10 8v-13M20 -8v13" stroke="#3438a8" stroke-width="3" stroke-linecap="round"/></g>`;
 const CELL = `<svg viewBox="0 0 640 450" role="img" aria-label="O'simlik hujayrasi: hujayra devori, yadro, vakuola, xloroplast va mitoxondriya">
-<path d="M150 62 470 44q30 0 42 24l62 128q8 18 0 36l-62 142q-12 24-40 24l-322 8q-26 0-38-22L52 246q-8-20 0-38l60-122q12-24 38-24z" fill="#6fa544" stroke="#3d6f2b" stroke-width="5"/>
-<path d="M160 82 462 66q22 0 32 18l54 116q6 14 0 28l-56 126q-9 18-30 18l-300 8q-20 0-29-16L76 240q-6-14 0-26l54-114q10-18 30-18z" fill="#f3f9d9"/>
-<path d="M262 128q88-34 172 10 62 44 30 122-32 62-128 58-104-2-122-72-12-86 48-118z" fill="#9fd4e8" stroke="#5a9fbd" stroke-width="3"/>
-<path d="M280 146q60-22 116-2" fill="none" stroke="#e4f6fc" stroke-width="9" stroke-linecap="round"/>
-<circle cx="158" cy="206" r="56" fill="#d8589a"/><path d="M158 150a56 56 0 0 1 20 108 70 70 0 0 0-20-108z" fill="#b01657" opacity=".55"/><circle cx="158" cy="206" r="56" fill="none" stroke="#8a0f43" stroke-width="4"/><circle cx="148" cy="200" r="18" fill="#7c0d3c"/>
+<defs><linearGradient id="sito" x2="0" y2="1"><stop stop-color="#10276f"/><stop offset="1" stop-color="#081238"/></linearGradient><linearGradient id="vak" x2="0" y2="1"><stop stop-color="#2f69f5"/><stop offset="1" stop-color="#15349c"/></linearGradient></defs>
+<path d="M150 62 470 44q30 0 42 24l62 128q8 18 0 36l-62 142q-12 24-40 24l-322 8q-26 0-38-22L52 246q-8-20 0-38l60-122q12-24 38-24z" fill="#2a5cf5" stroke="#7ea6ff" stroke-width="5"/>
+<path d="M160 82 462 66q22 0 32 18l54 116q6 14 0 28l-56 126q-9 18-30 18l-300 8q-20 0-29-16L76 240q-6-14 0-26l54-114q10-18 30-18z" fill="url(#sito)"/>
+<path d="M262 128q88-34 172 10 62 44 30 122-32 62-128 58-104-2-122-72-12-86 48-118z" fill="url(#vak)" stroke="#6f9dff" stroke-width="3"/>
+<path d="M280 146q60-22 116-2" fill="none" stroke="#a9c8ff" stroke-width="9" stroke-linecap="round"/>
+<circle cx="158" cy="206" r="56" fill="#d5e6ff"/><path d="M158 150a56 56 0 0 1 20 108 70 70 0 0 0-20-108z" fill="#7fa9f5"/><circle cx="158" cy="206" r="56" fill="none" stroke="#fff" stroke-width="4"/><circle cx="148" cy="200" r="18" fill="#1c3fae"/>
 ${chloro(218, 108, -18)}${chloro(480, 122, 58)}${chloro(438, 332, -24)}${chloro(176, 318, 28)}${mito(512, 226, 82)}${mito(312, 346, 4)}
 <g stroke="var(--ink)" stroke-width="2.5" fill="none"><path d="M158 206 92 34M430 53 482 26M340 220v0M438 332 510 418M312 346 270 424"/></g>
-<text x="60" y="26">Yadro</text><text x="488" y="26">Hujayra devori</text><text x="338" y="232" text-anchor="middle" style="fill:#12384a">Vakuola</text><text x="500" y="440">Xloroplast</text><text x="190" y="444">Mitoxondriya</text></svg>`;
+<text x="60" y="26">Yadro</text><text x="488" y="26">Hujayra devori</text><text x="338" y="232" text-anchor="middle" style="fill:#fff">Vakuola</text><text x="500" y="440">Xloroplast</text><text x="190" y="444">Mitoxondriya</text></svg>`;
 
 const counts = (t) => ['video', 'question', 'test', 'problem']
   .map((k) => [of(k, t.id).length, LABEL[k][1]]).filter(([n]) => n).map(([n, l]) => `${n} ta ${l}`).join(', ');
@@ -92,7 +93,7 @@ function topicList(query = '') {
     .map((t) => `<li><a class="topic" href="#mavzu-${t.id}"><div><h3>${esc(t.title)}</h3><span class="muted">${esc(t.summary)}</span></div><span class="counts">${counts(t)}</span></a></li>`).join('')}</ul>`).join('');
 }
 function home() {
-  main.innerHTML = `<div class="hero"><div><div><h1>Biologiyani mavzuma-mavzu o'rganing</h1>
+  main.innerHTML = `<div class="hero"><div><div><h1>Biologiyani <span>mavzuma-mavzu</span> o'rganing</h1>
     <p>Mavzuni o'qing, video darsni ko'ring, test ishlang va masalalarning video yechimlari bilan solishtiring.</p>
     <label class="search"><input id="search" type="search" placeholder="Mavzu yoki savol qidirish" aria-label="Qidirish"></label></div>${CELL}</div></div>
     <div class="wrap" id="topics">${topicList()}</div>`;
